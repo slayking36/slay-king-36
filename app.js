@@ -12,7 +12,7 @@ const nominations = [
 ];
 
 // Вставь сюда URL опубликованного веб-приложения Apps Script (оканчивается на /exec).
-const APPS_SCRIPT_URL = "ВСТАВЬ_URL_ВЕБ_ПРИЛОЖЕНИЯ_СЮДА";
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxqbTkcq1DKby40lce9GRgBc_PM75hfPRWhlx8q4e5N9Ahcmygajc7S1GGU0CHRvgrsPw/exec";
 
 async function sendToDatabase(payload) {
   if (!APPS_SCRIPT_URL.startsWith("https://script.google.com/macros/s/") ||
