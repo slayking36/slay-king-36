@@ -1,168 +1,436 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#11100e">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0">
+
   <title>SLAY KING 36 — School Awards</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <meta name="description"
+        content="Школьная премия SLAY KING 36. Номинации и регистрация участников.">
+
   <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
 </head>
+
 <body>
-  <div class="grain"></div>
-  <header class="topbar">
-    <a class="brand" href="#home" aria-label="SLAY KING 36">
-      <span class="brand-mark">36</span><span>SLAY KING <b>36</b></span>
-    </a>
-    <nav>
-      <a href="#nominations">Номинации</a>
-      <a href="#how">Как участвовать</a>
-    </nav>
-    <button class="button button-outline button-small" id="adminOpen">Админ</button>
+
+  <header class="site-header">
+    <div class="container header-inner">
+
+      <a href="#home" class="logo">
+        <span class="logo-icon">♛</span>
+        <span>SLAY KING <b>36</b></span>
+      </a>
+
+      <nav class="navigation">
+        <a href="#home">Главная</a>
+        <a href="#nominations">Номинации</a>
+        <a href="#about">О премии</a>
+      </nav>
+
+    </div>
   </header>
 
   <main>
-    <section class="hero section" id="home">
-      <div class="hero-copy">
-        <div class="eyebrow"><span class="pulse"></span> SCHOOL AWARDS · 8–11 КЛАССЫ</div>
-        <h1>ТВОЁ ВРЕМЯ<br><em>СИЯТЬ.</em></h1>
-        <p class="hero-text">Одна школа. Десятки историй. Люди и моменты, которые запомнятся.</p>
-        <div class="hero-actions">
-          <button class="button button-gold" id="heroRegister">Подать заявку <span>↗</span></button>
-          <a class="text-link" href="#nominations">Изучить номинации <span>↓</span></a>
+
+    <section class="hero" id="home">
+
+      <div class="hero-glow"></div>
+
+      <div class="container hero-content">
+
+        <div class="eyebrow">
+          SCHOOL AWARDS • ШКОЛА №36
         </div>
-        <div class="hero-note"><span class="tiny-star">✦</span> ТВОЯ ИСТОРИЯ — ЧАСТЬ SLAY KING 36</div>
+
+        <div class="hero-crown">♛</div>
+
+        <h1 class="hero-title">
+          SLAY KING <span>36</span>
+        </h1>
+
+        <p class="hero-subtitle">
+          YOUR TIME TO SHINE
+        </p>
+
+        <p class="hero-description">
+          Школьная премия для самых ярких,
+          талантливых и запоминающихся учеников.
+        </p>
+
+        <div class="hero-actions">
+
+          <button
+            class="btn btn-primary"
+            id="heroRegister"
+            type="button">
+            Подать заявку
+          </button>
+
+          <a class="btn btn-secondary"
+             href="#nominations">
+            Номинации
+          </a>
+
+        </div>
+
       </div>
-      <div class="hero-art" aria-hidden="true">
-        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
-        <div class="glow"></div>
-        <div class="hero-number">36</div>
-        <div class="crown">♛</div>
-        <div class="art-caption">THE<br>AWARDS</div>
-        <div class="spark spark-a">✦</div><div class="spark spark-b">✧</div><div class="spark spark-c">✦</div>
-      </div>
-      <div class="hero-bottom"><span>01 / 03</span><span class="line"></span><span>Кострома · 2027</span></div>
+
     </section>
 
-    <section class="section intro" id="how">
-      <div class="section-kicker">01 — О ПРЕМИИ</div>
-      <div class="intro-grid">
-        <h2>НЕ ПРОСТО<br>ГОЛОСОВАНИЕ.<br><em>ЦЕЛАЯ ИСТОРИЯ.</em></h2>
-        <p>SLAY KING 36 — школьная премия, в которой ученики 8–11 классов выбирают самых ярких людей, лучшие дуэты, компании и события школьной жизни.</p>
+    <section class="section" id="nominations">
+
+      <div class="container">
+
+        <div class="section-heading">
+          <div class="eyebrow">SCHOOL AWARDS</div>
+          <h2>Номинации</h2>
+
+          <p>
+            Выбери номинацию, в которой хочешь
+            принять участие.
+          </p>
+        </div>
+
+        <div class="nomination-grid"
+             id="nominationGrid">
+        </div>
+
       </div>
-      <div class="stats-row">
-        <div><strong>8–11</strong><span>КЛАССЫ</span></div>
-        <div><strong>10</strong><span>НОМИНАЦИЙ</span></div>
-        <div><strong>36</strong><span>ШКОЛА</span></div>
-      </div>
+
     </section>
 
-    <section class="section nominations" id="nominations">
-      <div class="section-heading">
-        <div><div class="section-kicker">02 — КАТЕГОРИИ</div><h2>НОМИНАЦИИ<span class="gold-dot">.</span></h2></div>
-        <p>Выбери то, что лучше всего<br>раскрывает твою историю.</p>
+    <section class="section about-section"
+             id="about">
+
+      <div class="container">
+
+        <div class="section-heading">
+          <div class="eyebrow">ABOUT PROJECT</div>
+          <h2>О премии</h2>
+        </div>
+
+        <div class="about-card">
+
+          <h3>SLAY KING 36</h3>
+
+          <p>
+            Школьная премия для учеников
+            8–11 классов школы №36.
+            Здесь каждый может проявить себя,
+            рассказать о своих талантах и стать
+            частью школьной истории.
+          </p>
+
+          <p>
+            Участники могут подать заявку на
+            одну или несколько номинаций.
+            Также можно предложить событие
+            для номинации «Завоз года».
+          </p>
+
+        </div>
+
       </div>
-      <div class="nomination-grid" id="nominationGrid"></div>
+
     </section>
 
-    <section class="cta-band">
-      <div class="cta-orb"></div>
-      <div class="section-kicker">03 — ТВОЙ ВЫХОД</div>
-      <h2>ГОТОВ СТАТЬ<br><em>ЧАСТЬЮ ИСТОРИИ?</em></h2>
-      <button class="button button-light" id="bottomRegister">Участвовать <span>↗</span></button>
+    <section class="section final-section">
+
+      <div class="container">
+
+        <div class="final-card">
+
+          <div class="eyebrow">YOUR TIME TO SHINE</div>
+
+          <h2>Готов принять участие?</h2>
+
+          <p>
+            Заполни заявку на участие
+            в школьной премии.
+          </p>
+
+          <button
+            class="btn btn-primary"
+            id="bottomRegister"
+            type="button">
+            Зарегистрироваться
+          </button>
+
+        </div>
+
+      </div>
+
     </section>
+
   </main>
 
-  <footer><span class="brand"><span class="brand-mark">36</span> SLAY KING 36</span><span>YOUR TIME TO SHINE.</span><span>© 2027 SCHOOL AWARDS</span></footer>
+  <footer class="site-footer">
+    <div class="container">
+      <p>♛ SLAY KING 36</p>
+      <p>School Awards • Школа №36</p>
+    </div>
+  </footer>
 
-  <!-- Registration modal -->
-  <div class="modal-backdrop" id="registrationModal" aria-hidden="true">
-    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="registrationTitle">
-      <button class="modal-close" data-close="registrationModal" aria-label="Закрыть">×</button>
-      <div class="section-kicker">SLAY KING 36 · REGISTRATION</div>
-      <h2 id="registrationTitle">ПОДАЙ<br><em>ЗАЯВКУ.</em></h2>
-      <p class="modal-lead">Заполни данные и выбери одну или несколько номинаций.</p>
+
+  <!-- РЕГИСТРАЦИЯ УЧАСТНИКА -->
+
+  <div class="modal-backdrop"
+       id="registrationModal"
+       aria-hidden="true">
+
+    <div class="modal"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="registrationTitle">
+
+      <div class="modal-header">
+
+        <h2 id="registrationTitle">
+          Регистрация
+        </h2>
+
+        <button type="button"
+                class="close-btn"
+                data-close="registrationModal"
+                aria-label="Закрыть">
+          ×
+        </button>
+
+      </div>
+
       <form id="registrationForm">
-        <div class="form-grid">
-          <label>Имя<input name="firstName" maxlength="35" placeholder="Например, Арсений"></label>
-          <label>Фамилия<input name="lastName" maxlength="45" placeholder="Например, Иванов"></label>
+
+        <p class="form-description">
+          Заполни данные для участия в премии.
+          Для индивидуальных номинаций укажи
+          имя, фамилию и класс.
+        </p>
+
+        <div class="form-group">
+          <label for="firstName">Имя</label>
+
+          <input type="text"
+                 id="firstName"
+                 name="firstName"
+                 maxlength="60"
+                 placeholder="Введите имя">
         </div>
-        <label>Класс <span class="optional">(для индивидуальных номинаций)</span>
-          <select name="className">
-            <option value="">Выбери класс</option>
-            <option>8А</option><option>8Б</option><option>8В</option>
-            <option>9А</option><option>9Б</option><option>9В</option>
-            <option>10А</option><option>10Б</option><option>10В</option>
-            <option>11А</option><option>11Б</option><option>11В</option>
+
+        <div class="form-group">
+          <label for="lastName">Фамилия</label>
+
+          <input type="text"
+                 id="lastName"
+                 name="lastName"
+                 maxlength="60"
+                 placeholder="Введите фамилию">
+        </div>
+
+        <div class="form-group">
+          <label for="className">Класс</label>
+
+          <select id="className"
+                  name="className">
+
+            <option value="">Выберите класс</option>
+
+            <option value="8А">8А</option>
+            <option value="8Б">8Б</option>
+            <option value="8В">8В</option>
+            <option value="8Г">8Г</option>
+
+            <option value="9А">9А</option>
+            <option value="9Б">9Б</option>
+            <option value="9В">9В</option>
+            <option value="9Г">9Г</option>
+
+            <option value="10А">10А</option>
+            <option value="10Б">10Б</option>
+            <option value="10В">10В</option>
+
+            <option value="11А">11А</option>
+            <option value="11Б">11Б</option>
+            <option value="11В">11В</option>
+
           </select>
-        </label>
-        <div class="label-row"><span>Номинации</span><small>Можно выбрать несколько</small></div>
-        <div class="choice-list" id="registrationChoices"></div>
-        <div class="group-fields" id="coupleFields" hidden>
-          <div class="group-heading">COUPLE OF THE YEAR — участники пары</div>
-          <p class="group-help">Укажи ровно двух человек. Каждый — с новой строки в формате: ФИО — класс.</p>
-          <label>Участники пары<textarea name="couplePeople" rows="3" maxlength="300" placeholder="Иван Иванов — 10А&#10;Мария Петрова — 10Б"></textarea></label>
         </div>
-        <div class="group-fields" id="friendsFields" hidden>
-          <div class="group-heading">FRIENDS OF THE YEAR — участники группы</div>
-          <p class="group-help">Укажи от 3 до 5 человек. Каждый — с новой строки в формате: ФИО — класс.</p>
-          <label>Участники группы друзей<textarea name="friendsPeople" rows="5" maxlength="500" placeholder="Иван Иванов — 10А&#10;Мария Петрова — 10Б&#10;Алексей Сидоров — 10В"></textarea></label>
+
+        <div class="form-group">
+
+          <label>Выбери номинации</label>
+
+          <div class="registration-choices"
+               id="registrationChoices">
+          </div>
+
         </div>
-        <label class="upload-label">Общая фотография участника / пары / группы <span class="optional">необязательно</span>
-          <input type="file" name="photo" id="participantPhoto" accept="image/*">
-          <span class="upload-box" id="photoLabel">＋ Добавить фотографию</span>
+
+        <div class="form-group"
+             id="coupleFields"
+             hidden>
+
+          <label for="couplePeople">
+            Участники пары
+          </label>
+
+          <textarea
+            id="couplePeople"
+            name="couplePeople"
+            rows="4"
+            placeholder="ФИО — класс&#10;ФИО — класс"></textarea>
+
+          <small>
+            Два человека, каждый с новой строки.
+          </small>
+
+        </div>
+
+        <div class="form-group"
+             id="friendsFields"
+             hidden>
+
+          <label for="friendsPeople">
+            Участники компании
+          </label>
+
+          <textarea
+            id="friendsPeople"
+            name="friendsPeople"
+            rows="5"
+            placeholder="ФИО — класс&#10;ФИО — класс&#10;ФИО — класс"></textarea>
+
+          <small>
+            От 3 до 5 человек,
+            каждый с новой строки.
+          </small>
+
+        </div>
+
+        <label class="consent">
+
+          <input type="checkbox"
+                 name="publicationConsent"
+                 value="yes">
+
+          <span>
+            Согласен на публикацию моих данных
+            в рамках школьной премии.
+          </span>
+
         </label>
-        <div class="photo-preview" id="photoPreview"></div>
-        <label class="consent-label">
-  <input
-    type="checkbox"
-    name="publicationConsent"
-    value="yes"
-  >
-  Я согласен(на) на отображение моего имени, фамилии и класса
-  на странице голосования SLAY KING 36.
-</label>
-        <div class="form-error" id="registrationError"></div>
-        <button class="button button-gold button-full" type="submit">Отправить заявку <span>↗</span></button>
-        <p class="fine-print">Заявка отправляется в общую базу школы. Фотографии пока не загружаются.</p>
+
+        <p class="form-note">
+          Для публикации групповых заявок
+          потребуется отдельное согласие
+          каждого участника.
+        </p>
+
+        <div id="registrationError"
+             class="form-error"
+             role="alert"></div>
+
+        <button type="submit"
+                class="btn btn-primary btn-full">
+          Отправить заявку
+        </button>
+
       </form>
-    </section>
+
+    </div>
+
   </div>
 
-  <!-- Event nomination modal -->
-  <div class="modal-backdrop" id="eventModal" aria-hidden="true">
-    <section class="modal">
-      <button class="modal-close" data-close="eventModal" aria-label="Закрыть">×</button>
-      <div class="section-kicker">SPECIAL CATEGORY</div>
-      <h2>ЗАВОЗ<br><em>ГОДА.</em></h2>
-      <p class="modal-lead">Предложи запоминающееся событие школьной жизни. Не указывай личные данные и не используй описание для насмешек над кем-либо.</p>
+
+  <!-- ПРЕДЛОЖЕНИЕ СОБЫТИЯ -->
+
+  <div class="modal-backdrop"
+       id="eventModal"
+       aria-hidden="true">
+
+    <div class="modal"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="eventTitleHeading">
+
+      <div class="modal-header">
+
+        <h2 id="eventTitleHeading">
+          Завоз года
+        </h2>
+
+        <button type="button"
+                class="close-btn"
+                data-close="eventModal"
+                aria-label="Закрыть">
+          ×
+        </button>
+
+      </div>
+
       <form id="eventForm">
-        <label>Название события<input name="eventTitle" required maxlength="70" placeholder="Короткое название"></label>
-        <label>Что произошло?<textarea name="eventDescription" required maxlength="350" rows="4" placeholder="Опиши событие в нескольких предложениях"></textarea></label>
-        <div class="form-error" id="eventError"></div>
-        <button class="button button-gold button-full" type="submit">Отправить событие <span>↗</span></button>
+
+        <p class="form-description">
+          Предложи яркое или запоминающееся
+          событие школьной жизни.
+        </p>
+
+        <div class="form-group">
+
+          <label for="eventTitle">
+            Название события
+          </label>
+
+          <input type="text"
+                 id="eventTitle"
+                 name="eventTitle"
+                 maxlength="120"
+                 required
+                 placeholder="Название события">
+
+        </div>
+
+        <div class="form-group">
+
+          <label for="eventDescription">
+            Описание события
+          </label>
+
+          <textarea
+            id="eventDescription"
+            name="eventDescription"
+            rows="5"
+            maxlength="1500"
+            required
+            placeholder="Расскажи, что произошло"></textarea>
+
+        </div>
+
+        <div id="eventError"
+             class="form-error"
+             role="alert"></div>
+
+        <button type="submit"
+                class="btn btn-primary btn-full">
+          Отправить предложение
+        </button>
+
       </form>
-    </section>
+
+    </div>
+
   </div>
 
-  <!-- Admin preview modal -->
-  <div class="modal-backdrop" id="adminModal" aria-hidden="true">
-    <section class="modal admin-modal">
-      <button class="modal-close" data-close="adminModal" aria-label="Закрыть">×</button>
-      <div class="section-kicker">PRIVATE AREA · PREVIEW</div>
-      <h2>ADMIN<br><em>PANEL.</em></h2>
-      <div class="notice">Это демонстрационный макет панели. Настоящая админ-панель появится после подключения серверной части и защиты входа.</div>
-      <div class="admin-status"><span>Регистрация</span><b id="adminRegStatus">Открыта · демо</b></div>
-      <div class="admin-status"><span>Голосование</span><b id="adminVoteStatus">Закрыто · демо</b></div>
-      <div class="admin-status"><span>Заявки в этом браузере</span><b id="adminCount">0</b></div>
-      <div class="admin-status"><span>Предложения «Завоз года»</span><b id="eventCount">0</b></div>
-      <p class="fine-print">Не используй этот макет для настоящего сбора персональных данных или проведения голосования.</p>
-    </section>
+
+  <!-- УВЕДОМЛЕНИЯ -->
+
+  <div id="toast"
+       class="toast"
+       role="status"
+       aria-live="polite">
   </div>
 
-  <div class="toast" id="toast" role="status"></div>
-  <script src="app.js"></script>
 </body>
 </html>
