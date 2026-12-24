@@ -14,11 +14,18 @@ const nominations = [
   { id: "event", name: "ЗАВОЗ ГОДА", icon: "🔥" }
 ];
 
+const CONFIG_NOMINATIONS = nominations.map(item => item.name);
+
+const NOMINATION_BY_ID = Object.fromEntries(
+  nominations.map(item => [item.id, item.name])
+);
+
 const $ = id => document.getElementById(id);
 
 let toastTimer;
 let lastFocusedElement;
 let votingData = [];
+
 let votingStatus = {
   votingOpen: false,
   resultsPublished: false
@@ -36,6 +43,7 @@ const STORAGE_KEYS = {
 
 function showToast(message) {
   const toast = $("toast");
+
   if (!toast) {
     console.log(message);
     return;
@@ -101,11 +109,15 @@ function escapeHTML(value) {
   });
 }
 
+function delay(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
 /* =========================
    API
 ========================= */
 
-function getJSONP(action) {
+function getJSONP(action, extraParams = {}) {
   return new Promise((resolve, reject) => {
     const callbackName =
       "slayKingCallback_" +
@@ -142,25 +154,70 @@ function getJSONP(action) {
       reject(new Error("Не удалось подключиться к серверу."));
     };
 
-    script.src =
-      API_URL +
-      "?action=" + encodeURIComponent(action) +
-      "&callback=" + encodeURIComponent(callbackName) +
-      "&_=" + Date.now();
+    const params = new URLSearchParams({
+      action,
+      callback: callbackName,
+      _: String(Date.now()),
+      ...extraParams
+    });
+
+    script.src = API_URL + "?" + params.toString();
 
     document.body.appendChild(script);
   });
 }
 
+function createRequestId() {
+  if (crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+
+  return (
+    Date.now().toString(36) +
+    Math.random().toString(36).slice(2) +
+    Math.random().toString(36).slice(2)
+  );
+}
+
 async function sendRequest(payload) {
+  const requestId = createRequestId();
+
   await fetch(API_URL, {
     method: "POST",
     mode: "no-cors",
     headers: {
       "Content-Type": "text/plain;charset=utf-8"
     },
-    body: JSON.stringify(payload)
+    body: JSON.stringify({
+      ...payload,
+      requestId
+    })
   });
+
+  // Проверяем результат обработки запроса на сервере.
+  // В URL передаётся только случайный ID, без личных данных.
+
+  for (let attempt = 0; attempt < 20; attempt++) {
+    await delay(800);
+
+    const result = await getJSONP("requestStatus", {
+      id: requestId
+    });
+
+    if (result.status === "success") {
+      return result;
+    }
+
+    if (result.status === "error") {
+      throw new Error(
+        result.message || "Сервер отклонил запрос."
+      );
+    }
+  }
+
+  throw new Error(
+    "Сервер не подтвердил сохранение. Проверь таблицу перед повторной отправкой."
+  );
 }
 
 /* =========================
@@ -171,11 +228,12 @@ function getBrowserId() {
   let browserId = localStorage.getItem(STORAGE_KEYS.browser);
 
   if (!browserId) {
-    browserId =
-      "browser_" +
-      crypto.randomUUID();
+    browserId = createRequestId();
 
-    localStorage.setItem(STORAGE_KEYS.browser, browserId);
+    localStorage.setItem(
+      STORAGE_KEYS.browser,
+      browserId
+    );
   }
 
   return browserId;
@@ -313,13 +371,15 @@ function updateGroupFields() {
   const friends = $("friendsFields");
 
   if (couple) {
-    couple.hidden = !selected.includes("couple");
-    couple.style.display = selected.includes("couple") ? "" : "none";
+    const visible = selected.includes("couple");
+    couple.hidden = !visible;
+    couple.style.display = visible ? "" : "none";
   }
 
   if (friends) {
-    friends.hidden = !selected.includes("friends");
-    friends.style.display = selected.includes("friends") ? "" : "none";
+    const visible = selected.includes("friends");
+    friends.hidden = !visible;
+    friends.style.display = visible ? "" : "none";
   }
 }
 
@@ -350,7 +410,7 @@ async function registerParticipant(event) {
   const lastName = String(data.get("lastName") || "").trim();
   const className = String(data.get("className") || "").trim();
 
-  const selected = selectedNominations();
+  const selectedIds = selectedNominations();
 
   if (!firstName || !lastName || !className) {
     showError(
@@ -360,7 +420,7 @@ async function registerParticipant(event) {
     return;
   }
 
-  if (!selected.length) {
+  if (!selectedIds.length) {
     showError(
       "registrationError",
       "Выбери хотя бы одну номинацию."
@@ -368,15 +428,25 @@ async function registerParticipant(event) {
     return;
   }
 
-  const couple = selected.includes("couple")
+  const selected = selectedIds.map(id => NOMINATION_BY_ID[id]);
+
+  if (selected.some(name => !name)) {
+    showError(
+      "registrationError",
+      "Обнаружена неизвестная номинация. Обнови страницу."
+    );
+    return;
+  }
+
+  const couple = selectedIds.includes("couple")
     ? parsePeople(String(data.get("couplePeople") || ""))
     : [];
 
-  const friends = selected.includes("friends")
+  const friends = selectedIds.includes("friends")
     ? parsePeople(String(data.get("friendsPeople") || ""))
     : [];
 
-  if (selected.includes("couple") && couple.length !== 2) {
+  if (selectedIds.includes("couple") && couple.length !== 2) {
     showError(
       "registrationError",
       "Для пары укажи двух участников: ФИО — класс, каждого с новой строки."
@@ -385,7 +455,7 @@ async function registerParticipant(event) {
   }
 
   if (
-    selected.includes("friends") &&
+    selectedIds.includes("friends") &&
     (friends.length < 3 || friends.length > 5)
   ) {
     showError(
@@ -405,6 +475,8 @@ async function registerParticipant(event) {
     return;
   }
 
+  const consentValue = data.get("publicationConsent");
+
   const payload = {
     type: "participant",
     firstName,
@@ -415,7 +487,11 @@ async function registerParticipant(event) {
       couple,
       friends
     },
-    publicationConsent: data.get("publicationConsent") === "yes"
+    photo: String(data.get("photo") || "").trim(),
+    publicationConsent:
+      consentValue === "yes" ||
+      consentValue === "on" ||
+      consentValue === true
   };
 
   const submitButton = form.querySelector('[type="submit"]');
@@ -434,14 +510,16 @@ async function registerParticipant(event) {
     closeModal("registrationModal");
 
     showToast(
-      "Заявка отправлена. Она будет проверена организатором."
+      "Заявка успешно сохранена и отправлена на рассмотрение."
     );
 
   } catch (error) {
     showError(
       "registrationError",
-      "Не удалось отправить заявку. Проверь интернет и попробуй снова."
+      error.message || "Не удалось подтвердить отправку заявки."
     );
+
+    console.error(error);
 
   } finally {
     if (submitButton) {
@@ -494,13 +572,17 @@ async function suggestEvent(event) {
     form.reset();
     closeModal("eventModal");
 
-    showToast("Предложение отправлено на рассмотрение.");
+    showToast(
+      "Предложение успешно сохранено и отправлено на рассмотрение."
+    );
 
   } catch (error) {
     showError(
       "eventError",
-      "Не удалось отправить предложение. Попробуй ещё раз."
+      error.message || "Не удалось подтвердить отправку предложения."
     );
+
+    console.error(error);
 
   } finally {
     if (submitButton) {
@@ -567,7 +649,9 @@ function getVoterData() {
   const className = $("voterClass")?.value.trim() || "";
 
   if (!firstName || !lastName || !className) {
-    throw new Error("Заполни имя, фамилию и класс перед голосованием.");
+    throw new Error(
+      "Заполни имя, фамилию и класс перед голосованием."
+    );
   }
 
   const voter = {
@@ -664,7 +748,9 @@ function renderVoting() {
 
     if (alreadyVoted) {
       const notice = document.createElement("p");
-      notice.textContent = "Вы уже отправили голос в этой номинации.";
+      notice.textContent =
+        "Вы уже отправили голос в этой номинации.";
+
       section.appendChild(notice);
       container.appendChild(section);
       return;
@@ -735,11 +821,10 @@ async function submitVote(nomination, select, button) {
       className: voter.className
     });
 
+    // Отмечаем голос только после подтверждения сервера.
     saveVotedNomination(nomination);
 
-    showToast(
-      "Запрос на голосование отправлен. Спасибо за участие!"
-    );
+    showToast("Ваш голос принят. Спасибо за участие!");
 
     await loadVoting();
 
@@ -748,7 +833,7 @@ async function submitVote(nomination, select, button) {
     button.textContent = originalText;
 
     showToast(
-      "Не удалось отправить голос. Попробуй ещё раз."
+      error.message || "Не удалось подтвердить голосование."
     );
 
     console.error(error);
@@ -815,6 +900,7 @@ function renderResults(results) {
       const empty = document.createElement("p");
       empty.textContent = "Пока нет голосов.";
       section.appendChild(empty);
+
     } else {
       result.candidates.forEach((candidate, index) => {
         const row = document.createElement("div");
@@ -836,23 +922,6 @@ function renderResults(results) {
     container.appendChild(section);
   });
 }
-
-/* =========================
-   NOMINATION NAMES
-========================= */
-
-const CONFIG_NOMINATIONS = [
-  "SLAY KING 36",
-  "SLAY QUEEN 36",
-  "STYLE ICON",
-  "MAIN CHARACTER",
-  "MEME LEGEND",
-  "ГЛАВНЫЙ ЗУБРИЛА ГОДА",
-  "TALENT OF THE YEAR",
-  "COUPLE OF THE YEAR",
-  "FRIENDS OF THE YEAR",
-  "ЗАВОЗ ГОДА"
-];
 
 /* =========================
    INITIALIZATION
@@ -912,4 +981,3 @@ document.addEventListener("DOMContentLoaded", () => {
   loadVoting();
   loadResults();
 });
-
