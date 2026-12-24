@@ -125,13 +125,14 @@ document.getElementById("registrationForm").addEventListener("submit", async e=>
   }
 
   const payload={
-    type:"participant",
-    firstName:first,
-    lastName:last,
-    className:klass,
-    nominations:selected,
-    groupParticipants:{couple:couplePeople,friends:friendsPeople}
-  };
+  type:"participant",
+  firstName:first,
+  lastName:last,
+  className:klass,
+  nominations:selected,
+  publicationConsent:data.get("publicationConsent")==="yes",
+  groupParticipants:{couple:couplePeople,friends:friendsPeople}
+};
 
   const submit=form.querySelector('button[type="submit"]');
   submit.disabled=true;
