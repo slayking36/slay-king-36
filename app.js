@@ -1,183 +1,389 @@
+const API_URL = "https://script.google.com/macros/s/AKfycbxqbTkcq1DKby40lce9GRgBc_PM75hfPRWhlx8q4e5N9Ahcmygajc7S1GGU0CHRvgrsPw/exec";
+
 const nominations = [
-  {id:"king",name:"SLAY KING 36",desc:"Главный парень школы — за харизму, уверенность и индивидуальность.",icon:"♛"},
-  {id:"queen",name:"SLAY QUEEN 36",desc:"Главная девушка школы — за яркость, харизму и индивидуальность.",icon:"✦"},
-  {id:"style",name:"STYLE ICON",desc:"Самый стильный ученик или ученица школы.",icon:"◇"},
-  {id:"main",name:"MAIN CHARACTER",desc:"Человек, который будто всегда находится в центре событий.",icon:"✧"},
-  {id:"meme",name:"MEME LEGEND",desc:"Самый мемный и смешной ученик школы.",icon:"☻"},
-  {id:"nerd",name:"ГЛАВНЫЙ ЗУБРИЛА ГОДА",desc:"Ученик или ученица, который всегда готовится, учится и знает ответы на самые сложные вопросы.",icon:"✎"},
-  {id:"couple",name:"COUPLE OF THE YEAR",desc:"Пара года — яркий дуэт из двух человек.",icon:"♧"},
-  {id:"friends",name:"FRIENDS OF THE YEAR",desc:"Друзья года — компания из 3–5 человек.",icon:"✺"},
-  {id:"talent",name:"TALENT OF THE YEAR",desc:"Ученик или ученица с необычным талантом и способностями.",icon:"✹"},
-  {id:"event",name:"ЗАВОЗ ГОДА",desc:"Самое яркое, смешное или запоминающееся событие школьной жизни.",icon:"⚡",special:true}
+  { id: "king", name: "SLAY KING 36", icon: "👑" },
+  { id: "queen", name: "SLAY QUEEN 36", icon: "👸" },
+  { id: "style", name: "STYLE ICON", icon: "🕶️" },
+  { id: "main", name: "MAIN CHARACTER", icon: "🎬" },
+  { id: "meme", name: "MEME LEGEND", icon: "😂" },
+  { id: "nerd", name: "ГЛАВНЫЙ ЗУБРИЛА ГОДА", icon: "📚" },
+  { id: "talent", name: "TALENT OF THE YEAR", icon: "⭐" },
+  { id: "couple", name: "COUPLE OF THE YEAR", icon: "💞" },
+  { id: "friends", name: "FRIENDS OF THE YEAR", icon: "🤝" },
+  { id: "event", name: "ЗАВОЗ ГОДА", icon: "🔥" }
 ];
 
-// Вставь сюда URL опубликованного веб-приложения Apps Script (оканчивается на /exec).
-const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxqbTkcq1DKby40lce9GRgBc_PM75hfPRWhlx8q4e5N9Ahcmygajc7S1GGU0CHRvgrsPw/exec";
+const $ = id => document.getElementById(id);
 
-async function sendToDatabase(payload) {
-  if (!APPS_SCRIPT_URL.startsWith("https://script.google.com/macros/s/") ||
-      !APPS_SCRIPT_URL.endsWith("/exec")) {
-    throw new Error("Сначала нужно указать URL веб-приложения Apps Script в app.js.");
+let toastTimer;
+let lastFocusedElement;
+
+function showToast(message) {
+  const toast = $("toast");
+  if (!toast) return;
+
+  toast.textContent = message;
+  toast.classList.add("show");
+
+  clearTimeout(toastTimer);
+
+  toastTimer = setTimeout(() => {
+    toast.classList.remove("show");
+  }, 5000);
+}
+
+function openModal(id) {
+  const modal = $(id);
+  if (!modal) return;
+
+  lastFocusedElement = document.activeElement;
+
+  modal.classList.add("open");
+  document.body.style.overflow = "hidden";
+
+  const input = modal.querySelector(
+    "input:not([type='checkbox']), textarea, button"
+  );
+
+  if (input) input.focus();
+}
+
+function closeModal(id) {
+  const modal = $(id);
+  if (!modal) return;
+
+  modal.classList.remove("open");
+  document.body.style.overflow = "";
+
+  if (lastFocusedElement) {
+    lastFocusedElement.focus();
+  }
+}
+
+function renderNominations() {
+  const grid = $("nominationGrid");
+  if (!grid) return;
+
+  grid.innerHTML = "";
+
+  nominations.forEach((nomination, index) => {
+    const card = document.createElement("article");
+    card.className = "nom-card";
+
+    card.innerHTML = `
+      <div class="nom-top">
+        <span class="nom-index">
+          ${String(index + 1).padStart(2, "0")}
+        </span>
+        <span class="nom-icon">${nomination.icon}</span>
+      </div>
+      <h3>${nomination.name}</h3>
+    `;
+
+    if (nomination.id === "event") {
+      const button = document.createElement("button");
+
+      button.type = "button";
+      button.className = "event-link";
+      button.textContent = "Предложить событие";
+
+      button.addEventListener("click", () => {
+        openModal("eventModal");
+      });
+
+      card.appendChild(button);
+    }
+
+    grid.appendChild(card);
+  });
+}
+
+function renderChoices() {
+  const container = $("registrationChoices");
+  if (!container) return;
+
+  container.innerHTML = "";
+
+  nominations
+    .filter(n => n.id !== "event")
+    .forEach(nomination => {
+      const label = document.createElement("label");
+      label.className = "choice";
+
+      const checkbox = document.createElement("input");
+
+      checkbox.type = "checkbox";
+      checkbox.name = "nominations";
+      checkbox.value = nomination.id;
+
+      checkbox.addEventListener("change", updateGroupFields);
+
+      const text = document.createElement("span");
+      text.textContent = `${nomination.icon} ${nomination.name}`;
+
+      label.append(checkbox, text);
+      container.appendChild(label);
+    });
+
+  updateGroupFields();
+}
+
+function selectedNominations() {
+  return Array.from(
+    document.querySelectorAll(
+      '#registrationForm input[name="nominations"]:checked'
+    )
+  ).map(input => input.value);
+}
+
+function updateGroupFields() {
+  const selected = selectedNominations();
+
+  const couple = $("coupleFields");
+  const friends = $("friendsFields");
+
+  if (couple) {
+    couple.hidden = !selected.includes("couple");
+    couple.style.display = selected.includes("couple")
+      ? ""
+      : "none";
   }
 
-  // text/plain избегает preflight-запроса; no-cors не позволяет браузеру прочитать ответ.
-  // Поэтому успешность отправки дополнительно проверяется в Google Таблице.
-  await fetch(APPS_SCRIPT_URL, {
+  if (friends) {
+    friends.hidden = !selected.includes("friends");
+    friends.style.display = selected.includes("friends")
+      ? ""
+      : "none";
+  }
+}
+
+function parsePeople(value) {
+  return value
+    .split(/\n/)
+    .map(line => line.trim())
+    .filter(Boolean)
+    .map(line => {
+      const parts = line.split(/\s+[—–-]\s+/);
+
+      return {
+        fullName: parts[0]?.trim() || "",
+        className: parts.slice(1).join(" — ").trim()
+      };
+    });
+}
+
+function showError(id, message) {
+  const element = $(id);
+  if (!element) return;
+
+  element.textContent = message;
+  element.style.display = message ? "block" : "none";
+}
+
+async function sendRequest(payload) {
+  await fetch(API_URL, {
     method: "POST",
     mode: "no-cors",
-    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    headers: {
+      "Content-Type": "text/plain;charset=utf-8"
+    },
     body: JSON.stringify(payload)
   });
 }
 
-const grid = document.getElementById("nominationGrid");
-const choices = document.getElementById("registrationChoices");
-grid.innerHTML = nominations.map((n,i)=>`
-  <article class="nom-card ${n.special?"event":""}">
-    <div class="nom-top"><span class="nom-index">CATEGORY / ${(i+1).toString().padStart(2,"0")}</span><span class="nom-icon">${n.icon}</span></div>
-    <h3>${n.name}</h3><p>${n.desc}</p>
-    ${n.special?'<button class="event-link" id="eventSuggest">ПРЕДЛОЖИТЬ СОБЫТИЕ ↗</button>':''}
-  </article>`).join("");
+async function registerParticipant(event) {
+  event.preventDefault();
 
-choices.innerHTML = nominations.filter(n=>!n.special).map(n=>`
-  <label class="choice"><input type="checkbox" name="nominations" value="${n.id}"><span>${n.name}</span></label>
-`).join("");
+  const form = event.currentTarget;
+  const data = new FormData(form);
 
-const coupleFields=document.getElementById("coupleFields");
-const friendsFields=document.getElementById("friendsFields");
-choices.addEventListener("change",()=>{
-  const selected=[...choices.querySelectorAll('input[name="nominations"]:checked')].map(x=>x.value);
-  coupleFields.hidden=!selected.includes("couple");
-  friendsFields.hidden=!selected.includes("friends");
-});
+  showError("registrationError", "");
 
-function openModal(id){const el=document.getElementById(id);el.classList.add("open");el.setAttribute("aria-hidden","false");document.body.style.overflow="hidden"}
-function closeModal(id){const el=document.getElementById(id);el.classList.remove("open");el.setAttribute("aria-hidden","true");document.body.style.overflow=""}
-document.getElementById("heroRegister").onclick=()=>openModal("registrationModal");
-document.getElementById("bottomRegister").onclick=()=>openModal("registrationModal");
-document.getElementById("adminOpen").onclick=()=>{updateAdmin();openModal("adminModal")};
-document.addEventListener("click",e=>{
-  if(e.target.matches("[data-close]"))closeModal(e.target.dataset.close);
-  if(e.target.id==="eventSuggest")openModal("eventModal");
-  if(e.target.classList.contains("modal-backdrop"))closeModal(e.target.id);
-});
-document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll(".modal-backdrop.open").forEach(m=>closeModal(m.id))});
+  const firstName = String(data.get("firstName") || "").trim();
+  const lastName = String(data.get("lastName") || "").trim();
+  const className = String(data.get("className") || "").trim();
 
-const photoInput=document.getElementById("participantPhoto");
-photoInput.addEventListener("change",()=>{
-  const file=photoInput.files[0];const preview=document.getElementById("photoPreview");
-  preview.innerHTML="";
-  if(!file)return;
-  if(!file.type.startsWith("image/")){photoInput.value="";return}
-  if(file.size>5*1024*1024){showToast("Фото должно быть меньше 5 МБ");photoInput.value="";return}
-  document.getElementById("photoLabel").textContent=file.name;
-  const img=document.createElement("img");img.src=URL.createObjectURL(file);preview.appendChild(img);
-});
+  const selected = selectedNominations();
 
-function readStore(key){try{return JSON.parse(localStorage.getItem(key)||"[]")}catch{return []}}
-function writeStore(key,value){localStorage.setItem(key,JSON.stringify(value))}
-function parseGroupPeople(raw){
-  return raw.split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
-    const parts=line.split(/\s+[—–-]\s+/);
-    if(parts.length<2)return null;
-    const fullName=parts.slice(0,-1).join(" — ").trim();
-    const className=parts[parts.length-1].trim();
-    if(!fullName||!className)return null;
-    return {fullName,className};
-  });
-}
-
-document.getElementById("registrationForm").addEventListener("submit", async e=>{
-  e.preventDefault();
-  const form=e.currentTarget;
-  const data=new FormData(form);
-  const selected=[...form.querySelectorAll('input[name="nominations"]:checked')].map(x=>x.value);
-  const error=document.getElementById("registrationError");
-  error.textContent="";
-  if(!selected.length){error.textContent="Выбери хотя бы одну номинацию.";return}
-
-  const first=(data.get("firstName")||"").trim();
-  const last=(data.get("lastName")||"").trim();
-  const klass=data.get("className")||"";
-  const individualSelected=selected.some(id=>!["couple","friends"].includes(id));
-  if(individualSelected&&(!first||!last||!klass)){
-    error.textContent="Для индивидуальных номинаций заполни имя, фамилию и класс.";return;
-  }
-
-  let couplePeople=[],friendsPeople=[];
-  if(selected.includes("couple")){
-    couplePeople=parseGroupPeople(data.get("couplePeople")||"");
-    if(couplePeople.length!==2||couplePeople.some(p=>!p)){
-      error.textContent="Для «Пары года» укажи ровно двух участников: ФИО — класс, каждый с новой строки.";return;
-    }
-  }
-  if(selected.includes("friends")){
-    friendsPeople=parseGroupPeople(data.get("friendsPeople")||"");
-    if(friendsPeople.length<3||friendsPeople.length>5||friendsPeople.some(p=>!p)){
-      error.textContent="Для «Друзей года» укажи от 3 до 5 участников: ФИО — класс, каждый с новой строки.";return;
-    }
-  }
-
-  const file=photoInput.files[0];
-  if(file){
-    error.textContent="Загрузка фотографий пока не подключена. Удали фото и отправь заявку без него; подключение защищённого хранилища добавим отдельно.";
+  if (!firstName || !lastName || !className) {
+    showError("registrationError", "Заполни имя, фамилию и класс.");
     return;
   }
 
-  const payload={
-  type:"participant",
-  firstName:first,
-  lastName:last,
-  className:klass,
-  nominations:selected,
-  publicationConsent:data.get("publicationConsent")==="yes",
-  groupParticipants:{couple:couplePeople,friends:friendsPeople}
-};
-
-  const submit=form.querySelector('button[type="submit"]');
-  submit.disabled=true;
-  try{
-    await sendToDatabase(payload);
-    form.reset();
-    document.getElementById("photoPreview").innerHTML="";
-    document.getElementById("photoLabel").textContent="＋ Добавить фотографию";
-    coupleFields.hidden=true;
-    friendsFields.hidden=true;
-    closeModal("registrationModal");
-    showToast("Запрос отправлен. Проверь появление строки в Google Таблице.");
-  }catch(err){
-    error.textContent=err.message||"Не удалось отправить заявку. Проверь подключение.";
-  }finally{
-    submit.disabled=false;
+  if (!selected.length) {
+    showError("registrationError", "Выбери хотя бы одну номинацию.");
+    return;
   }
-});
 
-document.getElementById("eventForm").addEventListener("submit",async e=>{
-  e.preventDefault();
-  const form=e.currentTarget;
-  const data=new FormData(form);
-  const title=(data.get("eventTitle")||"").trim();
-  const description=(data.get("eventDescription")||"").trim();
-  const error=document.getElementById("eventError");
-  error.textContent="";
-  if(!title||!description){error.textContent="Заполни оба поля.";return}
+  const couple = selected.includes("couple")
+    ? parsePeople(String(data.get("couplePeople") || ""))
+    : [];
 
-  const submit=form.querySelector('button[type="submit"]');
-  submit.disabled=true;
-  try{
-    await sendToDatabase({type:"event",title,description});
+  const friends = selected.includes("friends")
+    ? parsePeople(String(data.get("friendsPeople") || ""))
+    : [];
+
+  if (selected.includes("couple") && couple.length !== 2) {
+    showError(
+      "registrationError",
+      "Для пары укажи двух участников: ФИО — класс, каждого с новой строки."
+    );
+    return;
+  }
+
+  if (
+    selected.includes("friends") &&
+    (friends.length < 3 || friends.length > 5)
+  ) {
+    showError(
+      "registrationError",
+      "Для компании укажи от 3 до 5 участников."
+    );
+    return;
+  }
+
+  if ([...couple, ...friends].some(p => !p.fullName || !p.className)) {
+    showError(
+      "registrationError",
+      "Укажи каждого участника в формате: ФИО — класс."
+    );
+    return;
+  }
+
+  const payload = {
+    type: "participant",
+    firstName,
+    lastName,
+    className,
+    nominations: selected,
+    groupParticipants: {
+      couple,
+      friends
+    },
+    publicationConsent: data.get("publicationConsent") === "yes"
+  };
+
+  const submitButton = form.querySelector('[type="submit"]');
+  const originalText = submitButton?.textContent;
+
+  try {
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.textContent = "Отправка...";
+    }
+
+    await sendRequest(payload);
+
+    form.reset();
+    updateGroupFields();
+    closeModal("registrationModal");
+
+    showToast(
+      "Запрос отправлен. Регистрация будет проверена организатором."
+    );
+  } catch (error) {
+    showError(
+      "registrationError",
+      "Не удалось отправить заявку. Проверь интернет и попробуй снова."
+    );
+  } finally {
+    if (submitButton) {
+      submitButton.disabled = false;
+      submitButton.textContent = originalText;
+    }
+  }
+}
+
+async function suggestEvent(event) {
+  event.preventDefault();
+
+  const form = event.currentTarget;
+  const data = new FormData(form);
+
+  showError("eventError", "");
+
+  const title = String(data.get("eventTitle") || "").trim();
+  const description = String(
+    data.get("eventDescription") || ""
+  ).trim();
+
+  if (!title || !description) {
+    showError("eventError", "Заполни название и описание события.");
+    return;
+  }
+
+  const submitButton = form.querySelector('[type="submit"]');
+  const originalText = submitButton?.textContent;
+
+  try {
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.textContent = "Отправка...";
+    }
+
+    await sendRequest({
+      type: "event",
+      title,
+      description
+    });
+
     form.reset();
     closeModal("eventModal");
-    showToast("Запрос отправлен. Проверь лист EventSuggestions.");
-  }catch(err){
-    error.textContent=err.message||"Не удалось отправить предложение.";
-  }finally{
-    submit.disabled=false;
+
+    showToast("Предложение отправлено на рассмотрение.");
+  } catch (error) {
+    showError(
+      "eventError",
+      "Не удалось отправить предложение. Попробуй ещё раз."
+    );
+  } finally {
+    if (submitButton) {
+      submitButton.disabled = false;
+      submitButton.textContent = originalText;
+    }
   }
-});
-function updateAdmin(){
-  document.getElementById("adminCount").textContent=readStore("sk36_demo_participants").length;
-  document.getElementById("eventCount").textContent=readStore("sk36_demo_events").length;
 }
-let toastTimer;
-function showToast(message){const toast=document.getElementById("toast");toast.textContent=message;toast.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove("show"),2800)}
+
+document.addEventListener("DOMContentLoaded", () => {
+  renderNominations();
+  renderChoices();
+
+  $("heroRegister")?.addEventListener("click", () => {
+    openModal("registrationModal");
+  });
+
+  $("bottomRegister")?.addEventListener("click", () => {
+    openModal("registrationModal");
+  });
+
+  $("registrationForm")?.addEventListener(
+    "submit",
+    registerParticipant
+  );
+
+  $("eventForm")?.addEventListener(
+    "submit",
+    suggestEvent
+  );
+
+  document.querySelectorAll("[data-close]").forEach(button => {
+    button.addEventListener("click", () => {
+      closeModal(button.dataset.close);
+    });
+  });
+
+  document.querySelectorAll(".modal-backdrop").forEach(modal => {
+    modal.addEventListener("click", event => {
+      if (event.target === modal) {
+        closeModal(modal.id);
+      }
+    });
+  });
+
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      document.querySelectorAll(".modal-backdrop.open")
+        .forEach(modal => closeModal(modal.id));
+    }
+  });
+});
