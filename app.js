@@ -366,12 +366,17 @@ document.addEventListener("DOMContentLoaded", () => {
     suggestEvent
   );
 
-  document.querySelectorAll("[data-close]").forEach(button => {
-    button.addEventListener("click", () => {
-      closeModal(button.dataset.close);
-    });
-  });
+ document.querySelectorAll("[data-close]").forEach(button => {
+  button.addEventListener("click", event => {
+    event.preventDefault();
 
+    const modal = button.closest(".modal-backdrop");
+
+    if (modal) {
+      closeModal(modal.id);
+    }
+  });
+});
   document.querySelectorAll(".modal-backdrop").forEach(modal => {
     modal.addEventListener("click", event => {
       if (event.target === modal) {
