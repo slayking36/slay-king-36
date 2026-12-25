@@ -1,983 +1,509 @@
+// app.js
+// Зависит от config.js (SLAY_CONFIG)
 
-const API_URL = "https://script.google.com/macros/s/AKfycbxqbTkcq1DKby40lce9GRgBc_PM75hfPRWhlx8q4e5N9Ahcmygajc7S1GGU0CHRvgrsPw/exec";
+const API_URL = SLAY_CONFIG.API_URL;
 
-const nominations = [
-  { id: "king", name: "SLAY KING 36", icon: "👑" },
-  { id: "queen", name: "SLAY QUEEN 36", icon: "👸" },
-  { id: "style", name: "STYLE ICON", icon: "🕶️" },
-  { id: "main", name: "MAIN CHARACTER", icon: "🎬" },
-  { id: "meme", name: "MEME LEGEND", icon: "😂" },
-  { id: "nerd", name: "ГЛАВНЫЙ ЗУБРИЛА ГОДА", icon: "📚" },
-  { id: "talent", name: "TALENT OF THE YEAR", icon: "⭐" },
-  { id: "couple", name: "COUPLE OF THE YEAR", icon: "💞" },
-  { id: "friends", name: "FRIENDS OF THE YEAR", icon: "🤝" },
-  { id: "event", name: "ЗАВОЗ ГОДА", icon: "🔥" }
-];
-
-const CONFIG_NOMINATIONS = nominations.map(item => item.name);
-
-const NOMINATION_BY_ID = Object.fromEntries(
-  nominations.map(item => [item.id, item.name])
-);
-
+// ---------- Утилиты ----------
 const $ = id => document.getElementById(id);
-
 let toastTimer;
-let lastFocusedElement;
-let votingData = [];
-
-let votingStatus = {
-  votingOpen: false,
-  resultsPublished: false
-};
-
-const STORAGE_KEYS = {
-  browser: "slayking36_browser_id",
-  votes: "slayking36_voted_nominations",
-  voter: "slayking36_voter"
-};
-
-/* =========================
-   GENERAL
-========================= */
 
 function showToast(message) {
   const toast = $("toast");
-
-  if (!toast) {
-    console.log(message);
-    return;
-  }
-
+  if (!toast) { console.log(message); return; }
   toast.textContent = message;
   toast.classList.add("show");
-
   clearTimeout(toastTimer);
-
-  toastTimer = setTimeout(() => {
-    toast.classList.remove("show");
-  }, 5000);
-}
-
-function openModal(id) {
-  const modal = $(id);
-  if (!modal) return;
-
-  lastFocusedElement = document.activeElement;
-
-  modal.classList.add("open");
-  document.body.style.overflow = "hidden";
-
-  const input = modal.querySelector(
-    "input:not([type='checkbox']), textarea, button"
-  );
-
-  if (input) input.focus();
-}
-
-function closeModal(id) {
-  const modal = $(id);
-  if (!modal) return;
-
-  modal.classList.remove("open");
-  document.body.style.overflow = "";
-
-  if (lastFocusedElement) {
-    lastFocusedElement.focus();
-  }
-}
-
-function showError(id, message) {
-  const element = $(id);
-  if (!element) return;
-
-  element.textContent = message;
-  element.style.display = message ? "block" : "none";
+  toastTimer = setTimeout(() => toast.classList.remove("show"), 5000);
 }
 
 function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, character => {
-    const symbols = {
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#039;"
-    };
-
-    return symbols[character];
-  });
+  return String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-function delay(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-/* =========================
-   API
-========================= */
-
-function getJSONP(action, extraParams = {}) {
+// ---------- JSONP ----------
+function getJSONP(action, params = {}) {
   return new Promise((resolve, reject) => {
-    const callbackName =
-      "slayKingCallback_" +
-      Date.now() +
-      "_" +
-      Math.random().toString(36).slice(2);
-
+    const callbackName = "slayKingCallback_" + Date.now() + "_" + Math.random().toString(36).slice(2);
     const script = document.createElement("script");
-
-    const timeout = setTimeout(() => {
-      cleanup();
-      reject(new Error("Сервер не ответил вовремя."));
-    }, 15000);
-
+    const timeout = setTimeout(() => { cleanup(); reject(new Error("Сервер не ответил вовремя.")); }, 15000);
     function cleanup() {
       clearTimeout(timeout);
       delete window[callbackName];
       script.remove();
     }
-
     window[callbackName] = response => {
       cleanup();
-
-      if (!response || !response.success) {
-        reject(new Error(response?.error || "Ошибка сервера."));
-        return;
-      }
-
-      resolve(response.data);
+      if (!response) { reject(new Error("Пустой ответ сервера.")); return; }
+      if (response.error) { reject(new Error(response.error)); return; }
+      resolve(response);
     };
-
-    script.onerror = () => {
-      cleanup();
-      reject(new Error("Не удалось подключиться к серверу."));
-    };
-
-    const params = new URLSearchParams({
-      action,
-      callback: callbackName,
-      _: String(Date.now()),
-      ...extraParams
-    });
-
-    script.src = API_URL + "?" + params.toString();
-
+    const query = new URLSearchParams({ action, ...params, callback: callbackName });
+    script.src = API_URL + "?" + query.toString();
+    script.onerror = () => { cleanup(); reject(new Error("Ошибка сети.")); };
     document.body.appendChild(script);
   });
 }
 
-function createRequestId() {
-  if (crypto.randomUUID) {
-    return crypto.randomUUID();
-  }
+// ---------- Номинации ----------
+// Централизованный список (дублируется на сервере, но клиент использует для отображения)
+const NOMINATIONS = [
+  { id: "king", name: "KING", icon: "👑", description: "Король года" },
+  { id: "queen", name: "QUEEN", icon: "👸", description: "Королева года" },
+  { id: "meme", name: "MEME", icon: "😂", description: "Мем года" },
+  { id: "nerd", name: "NERD", icon: "🤓", description: "Главный зубрила" },
+  { id: "streamer_of_year", name: "Стример года", icon: "🎮", description: "Лучший стример" },
+  { id: "cs_player_of_year", name: "КСер года", icon: "🔫", description: "Лучший игрок в CS" },
+  { id: "dota_player_of_year", name: "Дотер года", icon: "⚔️", description: "Лучший игрок в Dota 2" },
+  { id: "crush_of_year", name: "Краш года", icon: "💘", description: "Краш года" },
+  { id: "beauty_of_year", name: "Красотка года", icon: "💅", description: "Красотка года" },
+  { id: "couple", name: "COUPLE", icon: "💑", description: "Пара года" },
+  { id: "friends", name: "FRIENDS", icon: "🤝", description: "Компания года" }
+];
+const NOMINATION_BY_ID = Object.fromEntries(NOMINATIONS.map(n => [n.id, n]));
+const EVENT_NOMINATION = { id: "event", name: "Завоз года", icon: "🎪", description: "Предложение мероприятия" };
 
-  return (
-    Date.now().toString(36) +
-    Math.random().toString(36).slice(2) +
-    Math.random().toString(36).slice(2)
-  );
-}
+// ---------- Состояние ----------
+let votingStatus = { votingOpen: false, resultsPublished: false };
+let participants = [];
+let currentFilter = "all";
 
-async function sendRequest(payload) {
-  const requestId = createRequestId();
+// ---------- Инициализация ----------
+document.addEventListener("DOMContentLoaded", async () => {
+  renderNominations();
+  renderRegistrationNominations();
+  setupEventListeners();
+  await loadStatus();
+  await loadParticipants();
+});
 
-  await fetch(API_URL, {
-    method: "POST",
-    mode: "no-cors",
-    headers: {
-      "Content-Type": "text/plain;charset=utf-8"
-    },
-    body: JSON.stringify({
-      ...payload,
-      requestId
-    })
-  });
-
-  // Проверяем результат обработки запроса на сервере.
-  // В URL передаётся только случайный ID, без личных данных.
-
-  for (let attempt = 0; attempt < 20; attempt++) {
-    await delay(800);
-
-    const result = await getJSONP("requestStatus", {
-      id: requestId
-    });
-
-    if (result.status === "success") {
-      return result;
-    }
-
-    if (result.status === "error") {
-      throw new Error(
-        result.message || "Сервер отклонил запрос."
-      );
-    }
-  }
-
-  throw new Error(
-    "Сервер не подтвердил сохранение. Проверь таблицу перед повторной отправкой."
-  );
-}
-
-/* =========================
-   BROWSER ID
-========================= */
-
-function getBrowserId() {
-  let browserId = localStorage.getItem(STORAGE_KEYS.browser);
-
-  if (!browserId) {
-    browserId = createRequestId();
-
-    localStorage.setItem(
-      STORAGE_KEYS.browser,
-      browserId
-    );
-  }
-
-  return browserId;
-}
-
-function getVotedNominations() {
-  try {
-    return JSON.parse(
-      localStorage.getItem(STORAGE_KEYS.votes) || "[]"
-    );
-  } catch {
-    return [];
-  }
-}
-
-function saveVotedNomination(nomination) {
-  const votes = getVotedNominations();
-
-  if (!votes.includes(nomination)) {
-    votes.push(nomination);
-  }
-
-  localStorage.setItem(
-    STORAGE_KEYS.votes,
-    JSON.stringify(votes)
-  );
-}
-
-function getSavedVoter() {
-  try {
-    return JSON.parse(
-      localStorage.getItem(STORAGE_KEYS.voter) || "null"
-    );
-  } catch {
-    return null;
-  }
-}
-
-/* =========================
-   NOMINATIONS
-========================= */
-
+// ---------- Рендер номинаций ----------
 function renderNominations() {
   const grid = $("nominationGrid");
   if (!grid) return;
+  grid.innerHTML = NOMINATIONS.map(n => `
+    <div class="nomination-card">
+      <span class="icon">${n.icon}</span>
+      <h3>${escapeHTML(n.name)}</h3>
+      <p>${escapeHTML(n.description)}</p>
+    </div>
+  `).join("");
+}
 
-  grid.innerHTML = "";
+function renderRegistrationNominations() {
+  const container = $("registrationNominations");
+  if (!container) return;
+  container.innerHTML = NOMINATIONS.map(n => `
+    <label>
+      <input type="checkbox" name="nomination" value="${n.id}">
+      ${escapeHTML(n.name)}
+    </label>
+  `).join("");
+}
 
-  nominations.forEach((nomination, index) => {
-    const card = document.createElement("article");
-    card.className = "nom-card";
+// ---------- Статус сайта ----------
+async function loadStatus() {
+  try {
+    const res = await getJSONP("getStatus");
+    votingStatus = res;
+    updateVisibility();
+  } catch (e) {
+    console.warn("Не удалось получить статус:", e.message);
+    $("votingStatusMessage").textContent = "Не удалось проверить статус голосования.";
+  }
+}
 
-    const top = document.createElement("div");
-    top.className = "nom-top";
+function updateVisibility() {
+  const navVoting = $("navVoting");
+  const navResults = $("navResults");
+  const votingSection = $("voting");
+  const resultsSection = $("results");
+  const heroVoteBtn = $("heroVoteBtn");
 
-    const number = document.createElement("span");
-    number.className = "nom-index";
-    number.textContent = String(index + 1).padStart(2, "0");
+  if (votingStatus.votingOpen) {
+    navVoting?.removeAttribute("hidden");
+    votingSection?.removeAttribute("hidden");
+    heroVoteBtn?.removeAttribute("hidden");
+    loadVoting();
+  } else {
+    navVoting?.setAttribute("hidden", "");
+    votingSection?.setAttribute("hidden", "");
+    heroVoteBtn?.setAttribute("hidden", "");
+  }
 
-    const icon = document.createElement("span");
-    icon.className = "nom-icon";
-    icon.textContent = nomination.icon;
+  if (votingStatus.resultsPublished) {
+    navResults?.removeAttribute("hidden");
+    resultsSection?.removeAttribute("hidden");
+    loadResults();
+  } else {
+    navResults?.setAttribute("hidden", "");
+    resultsSection?.setAttribute("hidden", "");
+  }
+}
 
-    top.append(number, icon);
+// ---------- Участники ----------
+async function loadParticipants() {
+  try {
+    const res = await getJSONP("getParticipants");
+    participants = res.participants || [];
+    renderParticipantFilters();
+    renderParticipants();
+  } catch (e) {
+    $("participantsGrid").innerHTML = `<p class="error-text">Не удалось загрузить участников: ${escapeHTML(e.message)}</p>`;
+  }
+}
 
-    const heading = document.createElement("h3");
-    heading.textContent = nomination.name;
-
-    card.append(top, heading);
-
-    if (nomination.id === "event") {
-      const button = document.createElement("button");
-
-      button.type = "button";
-      button.className = "event-link";
-      button.textContent = "Предложить событие";
-
-      button.addEventListener("click", () => {
-        openModal("eventModal");
-      });
-
-      card.appendChild(button);
-    }
-
-    grid.appendChild(card);
+function renderParticipantFilters() {
+  const container = $("participantFilters");
+  if (!container) return;
+  const usedNominations = new Set();
+  participants.forEach(p => (p.nominations || []).forEach(n => usedNominations.add(n)));
+  const filterButtons = ["all", ...Array.from(usedNominations)];
+  container.innerHTML = filterButtons.map(id => {
+    const name = id === "all" ? "Все" : (NOMINATION_BY_ID[id]?.name || id);
+    return `<button class="filter-btn ${currentFilter === id ? "active" : ""}" data-filter="${id}">${escapeHTML(name)}</button>`;
+  }).join("");
+  container.querySelectorAll(".filter-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      currentFilter = btn.dataset.filter;
+      renderParticipantFilters();
+      renderParticipants();
+    });
   });
 }
 
-/* =========================
-   REGISTRATION
-========================= */
-
-function renderChoices() {
-  const container = $("registrationChoices");
-  if (!container) return;
-
-  container.innerHTML = "";
-
-  nominations
-    .filter(nomination => nomination.id !== "event")
-    .forEach(nomination => {
-      const label = document.createElement("label");
-      label.className = "choice";
-
-      const checkbox = document.createElement("input");
-
-      checkbox.type = "checkbox";
-      checkbox.name = "nominations";
-      checkbox.value = nomination.id;
-
-      checkbox.addEventListener("change", updateGroupFields);
-
-      const text = document.createElement("span");
-      text.textContent = `${nomination.icon} ${nomination.name}`;
-
-      label.append(checkbox, text);
-      container.appendChild(label);
-    });
-
-  updateGroupFields();
-}
-
-function selectedNominations() {
-  return Array.from(
-    document.querySelectorAll(
-      '#registrationForm input[name="nominations"]:checked'
-    )
-  ).map(input => input.value);
-}
-
-function updateGroupFields() {
-  const selected = selectedNominations();
-
-  const couple = $("coupleFields");
-  const friends = $("friendsFields");
-
-  if (couple) {
-    const visible = selected.includes("couple");
-    couple.hidden = !visible;
-    couple.style.display = visible ? "" : "none";
+function renderParticipants() {
+  const grid = $("participantsGrid");
+  if (!grid) return;
+  let list = participants;
+  if (currentFilter !== "all") {
+    list = participants.filter(p => (p.nominations || []).includes(currentFilter));
   }
-
-  if (friends) {
-    const visible = selected.includes("friends");
-    friends.hidden = !visible;
-    friends.style.display = visible ? "" : "none";
-  }
-}
-
-function parsePeople(value) {
-  return value
-    .split(/\n/)
-    .map(line => line.trim())
-    .filter(Boolean)
-    .map(line => {
-      const parts = line.split(/\s+[—–-]\s+/);
-
-      return {
-        fullName: parts[0]?.trim() || "",
-        className: parts.slice(1).join(" — ").trim()
-      };
-    });
-}
-
-async function registerParticipant(event) {
-  event.preventDefault();
-
-  const form = event.currentTarget;
-  const data = new FormData(form);
-
-  showError("registrationError", "");
-
-  const firstName = String(data.get("firstName") || "").trim();
-  const lastName = String(data.get("lastName") || "").trim();
-  const className = String(data.get("className") || "").trim();
-
-  const selectedIds = selectedNominations();
-
-  if (!firstName || !lastName || !className) {
-    showError(
-      "registrationError",
-      "Заполни имя, фамилию и класс."
-    );
+  if (!list.length) {
+    grid.innerHTML = `<p class="loading-text">Пока нет одобренных участников.</p>`;
     return;
   }
-
-  if (!selectedIds.length) {
-    showError(
-      "registrationError",
-      "Выбери хотя бы одну номинацию."
-    );
-    return;
-  }
-
-  const selected = selectedIds.map(id => NOMINATION_BY_ID[id]);
-
-  if (selected.some(name => !name)) {
-    showError(
-      "registrationError",
-      "Обнаружена неизвестная номинация. Обнови страницу."
-    );
-    return;
-  }
-
-  const couple = selectedIds.includes("couple")
-    ? parsePeople(String(data.get("couplePeople") || ""))
-    : [];
-
-  const friends = selectedIds.includes("friends")
-    ? parsePeople(String(data.get("friendsPeople") || ""))
-    : [];
-
-  if (selectedIds.includes("couple") && couple.length !== 2) {
-    showError(
-      "registrationError",
-      "Для пары укажи двух участников: ФИО — класс, каждого с новой строки."
-    );
-    return;
-  }
-
-  if (
-    selectedIds.includes("friends") &&
-    (friends.length < 3 || friends.length > 5)
-  ) {
-    showError(
-      "registrationError",
-      "Для компании укажи от 3 до 5 участников."
-    );
-    return;
-  }
-
-  if ([...couple, ...friends].some(person =>
-    !person.fullName || !person.className
-  )) {
-    showError(
-      "registrationError",
-      "Укажи каждого участника в формате: ФИО — класс."
-    );
-    return;
-  }
-
-  const consentValue = data.get("publicationConsent");
-
-  const payload = {
-    type: "participant",
-    firstName,
-    lastName,
-    className,
-    nominations: selected,
-    groupParticipants: {
-      couple,
-      friends
-    },
-    photo: String(data.get("photo") || "").trim(),
-    publicationConsent:
-      consentValue === "yes" ||
-      consentValue === "on" ||
-      consentValue === true
-  };
-
-  const submitButton = form.querySelector('[type="submit"]');
-  const originalText = submitButton?.textContent;
-
-  try {
-    if (submitButton) {
-      submitButton.disabled = true;
-      submitButton.textContent = "Отправка...";
-    }
-
-    await sendRequest(payload);
-
-    form.reset();
-    updateGroupFields();
-    closeModal("registrationModal");
-
-    showToast(
-      "Заявка успешно сохранена и отправлена на рассмотрение."
-    );
-
-  } catch (error) {
-    showError(
-      "registrationError",
-      error.message || "Не удалось подтвердить отправку заявки."
-    );
-
-    console.error(error);
-
-  } finally {
-    if (submitButton) {
-      submitButton.disabled = false;
-      submitButton.textContent = originalText;
-    }
-  }
+  grid.innerHTML = list.map(p => `
+    <div class="participant-card">
+      ${p.photoUrl ? `<img class="participant-photo" src="${escapeHTML(p.photoUrl)}" alt="${escapeHTML(p.firstName)}">` : `<div class="participant-photo" style="display:flex;align-items:center;justify-content:center;color:var(--muted)">Нет фото</div>`}
+      <div class="participant-info">
+        <h4>${escapeHTML(p.firstName)} ${escapeHTML(p.lastName)}</h4>
+        <div class="grade">${escapeHTML(p.grade)} класс</div>
+        <div class="participant-nominations">
+          ${(p.nominations || []).map(id => `<span class="nomination-tag">${escapeHTML(NOMINATION_BY_ID[id]?.name || id)}</span>`).join("")}
+        </div>
+      </div>
+    </div>
+  `).join("");
 }
 
-/* =========================
-   EVENT SUGGESTIONS
-========================= */
-
-async function suggestEvent(event) {
-  event.preventDefault();
-
-  const form = event.currentTarget;
-  const data = new FormData(form);
-
-  showError("eventError", "");
-
-  const title = String(data.get("eventTitle") || "").trim();
-  const description = String(
-    data.get("eventDescription") || ""
-  ).trim();
-
-  if (!title || !description) {
-    showError(
-      "eventError",
-      "Заполни название и описание события."
-    );
-    return;
-  }
-
-  const submitButton = form.querySelector('[type="submit"]');
-  const originalText = submitButton?.textContent;
-
-  try {
-    if (submitButton) {
-      submitButton.disabled = true;
-      submitButton.textContent = "Отправка...";
-    }
-
-    await sendRequest({
-      type: "event",
-      title,
-      description
-    });
-
-    form.reset();
-    closeModal("eventModal");
-
-    showToast(
-      "Предложение успешно сохранено и отправлено на рассмотрение."
-    );
-
-  } catch (error) {
-    showError(
-      "eventError",
-      error.message || "Не удалось подтвердить отправку предложения."
-    );
-
-    console.error(error);
-
-  } finally {
-    if (submitButton) {
-      submitButton.disabled = false;
-      submitButton.textContent = originalText;
-    }
-  }
-}
-
-/* =========================
-   VOTING IDENTITY
-========================= */
-
-function createVoterForm(container) {
-  const section = document.createElement("section");
-  section.className = "voter-info";
-
-  const heading = document.createElement("h3");
-  heading.textContent = "Информация для голосования";
-
-  const description = document.createElement("p");
-  description.textContent =
-    "Укажи имя, фамилию и класс. Эти данные будут сохранены вместе с голосом.";
-
-  const firstName = document.createElement("input");
-  firstName.type = "text";
-  firstName.id = "voterFirstName";
-  firstName.placeholder = "Имя";
-  firstName.autocomplete = "given-name";
-
-  const lastName = document.createElement("input");
-  lastName.type = "text";
-  lastName.id = "voterLastName";
-  lastName.placeholder = "Фамилия";
-  lastName.autocomplete = "family-name";
-
-  const className = document.createElement("input");
-  className.type = "text";
-  className.id = "voterClass";
-  className.placeholder = "Класс (например, 10А)";
-
-  const saved = getSavedVoter();
-
-  if (saved) {
-    firstName.value = saved.firstName || "";
-    lastName.value = saved.lastName || "";
-    className.value = saved.className || "";
-  }
-
-  section.append(
-    heading,
-    description,
-    firstName,
-    lastName,
-    className
-  );
-
-  container.appendChild(section);
-}
-
-function getVoterData() {
-  const firstName = $("voterFirstName")?.value.trim() || "";
-  const lastName = $("voterLastName")?.value.trim() || "";
-  const className = $("voterClass")?.value.trim() || "";
-
-  if (!firstName || !lastName || !className) {
-    throw new Error(
-      "Заполни имя, фамилию и класс перед голосованием."
-    );
-  }
-
-  const voter = {
-    firstName,
-    lastName,
-    className
-  };
-
-  localStorage.setItem(
-    STORAGE_KEYS.voter,
-    JSON.stringify(voter)
-  );
-
-  return voter;
-}
-
-/* =========================
-   VOTING
-========================= */
-
+// ---------- Голосование ----------
 async function loadVoting() {
-  const container = $("votingContainer");
-  if (!container) return;
-
-  container.innerHTML = "<p>Загружаем голосование...</p>";
+  const container = $("votingFormContainer");
+  const statusMsg = $("votingStatusMessage");
+  if (!votingStatus.votingOpen) {
+    statusMsg.textContent = "Голосование закрыто.";
+    container.hidden = true;
+    return;
+  }
+  statusMsg.textContent = "Голосование открыто. Выберите кандидатов.";
+  container.hidden = false;
 
   try {
-    const [status, candidatesData] = await Promise.all([
-      getJSONP("status"),
-      getJSONP("candidates")
-    ]);
-
-    votingStatus = status;
-    votingData = candidatesData.candidates || [];
-
-    renderVoting();
-
-  } catch (error) {
-    container.innerHTML = "";
-
-    const message = document.createElement("p");
-    message.textContent =
-      "Не удалось загрузить голосование. Попробуй обновить страницу.";
-
-    container.appendChild(message);
-    console.error(error);
+    const res = await getJSONP("getVotingCandidates");
+    const candidates = res.candidates || [];
+    renderVotingGrid(candidates);
+  } catch (e) {
+    statusMsg.textContent = "Ошибка загрузки кандидатов: " + e.message;
   }
 }
 
-function renderVoting() {
-  const container = $("votingContainer");
-  if (!container) return;
+function renderVotingGrid(candidates) {
+  const grid = $("votingGrid");
+  if (!grid) return;
+  const byNomination = {};
+  candidates.forEach(c => {
+    if (!byNomination[c.nominationId]) byNomination[c.nominationId] = [];
+    byNomination[c.nominationId].push(c);
+  });
 
-  container.innerHTML = "";
+  grid.innerHTML = NOMINATIONS.map(n => {
+    const list = byNomination[n.id] || [];
+    if (!list.length) return "";
+    return `
+      <div class="voting-nomination" data-nomination="${n.id}">
+        <h3>${n.icon} ${escapeHTML(n.name)}</h3>
+        <div class="voting-candidates">
+          ${list.map(c => `
+            <label class="vote-candidate">
+              <input type="radio" name="vote_${n.id}" value="${c.participantId}">
+              <span>${escapeHTML(c.firstName)} ${escapeHTML(c.lastName)} (${escapeHTML(c.grade)})</span>
+            </label>
+          `).join("")}
+        </div>
+      </div>
+    `;
+  }).join("");
+}
 
-  const statusText = document.createElement("p");
-  statusText.className = "voting-status";
+async function submitVotes() {
+  const firstName = $("voterFirstName").value.trim();
+  const lastName = $("voterLastName").value.trim();
+  const grade = $("voterGrade").value.trim();
+  const errorEl = $("votingError");
+  errorEl.textContent = "";
 
-  statusText.textContent = votingStatus.votingOpen
-    ? "Голосование открыто"
-    : "Голосование пока закрыто";
-
-  container.appendChild(statusText);
-
-  if (!votingStatus.votingOpen) {
-    const message = document.createElement("p");
-    message.textContent =
-      "Когда организатор откроет голосование, здесь появятся кандидаты.";
-
-    container.appendChild(message);
+  if (!firstName || !lastName || !grade) {
+    errorEl.textContent = "Укажите имя, фамилию и класс.";
     return;
   }
 
-  createVoterForm(container);
-
-  const voted = getVotedNominations();
-
-  CONFIG_NOMINATIONS.forEach(nomination => {
-    const candidates = votingData.filter(
-      candidate => candidate.nomination === nomination
-    );
-
-    if (!candidates.length) return;
-
-    const section = document.createElement("section");
-    section.className = "voting-nomination";
-
-    const heading = document.createElement("h3");
-    heading.textContent = nomination;
-
-    section.appendChild(heading);
-
-    const alreadyVoted = voted.includes(nomination);
-
-    if (alreadyVoted) {
-      const notice = document.createElement("p");
-      notice.textContent =
-        "Вы уже отправили голос в этой номинации.";
-
-      section.appendChild(notice);
-      container.appendChild(section);
-      return;
+  const votes = [];
+  NOMINATIONS.forEach(n => {
+    const selected = document.querySelector(`input[name="vote_${n.id}"]:checked`);
+    if (selected) {
+      votes.push({ nominationId: n.id, candidateId: selected.value });
     }
+  });
 
-    const select = document.createElement("select");
-    select.className = "vote-select";
-    select.dataset.nomination = nomination;
+  if (!votes.length) {
+    errorEl.textContent = "Выберите хотя бы одного кандидата.";
+    return;
+  }
 
-    const placeholder = document.createElement("option");
-    placeholder.value = "";
-    placeholder.textContent = "Выбери кандидата";
-    select.appendChild(placeholder);
+  const browserId = getBrowserId();
+  const btn = $("submitVoteBtn");
+  btn.disabled = true;
+  btn.textContent = "Отправка...";
 
-    candidates.forEach(candidate => {
-      const option = document.createElement("option");
-      option.value = candidate.id;
-      option.textContent =
-        `${candidate.name} (${candidate.className})`;
-
-      select.appendChild(option);
+  try {
+    const res = await getJSONP("submitVote", {
+      firstName, lastName, grade,
+      browserId,
+      votes: JSON.stringify(votes)
     });
+    if (res.success) {
+      showToast(res.message || "Голос принят!");
+      markVoted(votes);
+    } else {
+      errorEl.textContent = res.error || "Ошибка голосования.";
+    }
+  } catch (e) {
+    errorEl.textContent = e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Отправить голоса";
+  }
+}
 
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "vote-button";
-    button.textContent = "Проголосовать";
-
-    button.addEventListener("click", () => {
-      submitVote(nomination, select, button);
-    });
-
-    section.append(select, button);
-    container.appendChild(section);
+function markVoted(votes) {
+  votes.forEach(v => {
+    const input = document.querySelector(`input[name="vote_${v.nominationId}"][value="${v.candidateId}"]`);
+    if (input) input.closest(".vote-candidate")?.classList.add("voted");
   });
 }
 
-async function submitVote(nomination, select, button) {
-  const participantId = select.value;
-
-  if (!participantId) {
-    showToast("Сначала выбери кандидата.");
-    return;
-  }
-
-  let voter;
-
-  try {
-    voter = getVoterData();
-  } catch (error) {
-    showToast(error.message);
-    return;
-  }
-
-  const originalText = button.textContent;
-
-  try {
-    button.disabled = true;
-    button.textContent = "Отправка...";
-
-    await sendRequest({
-      type: "vote",
-      nomination,
-      participantId,
-      browserId: getBrowserId(),
-      firstName: voter.firstName,
-      lastName: voter.lastName,
-      className: voter.className
-    });
-
-    // Отмечаем голос только после подтверждения сервера.
-    saveVotedNomination(nomination);
-
-    showToast("Ваш голос принят. Спасибо за участие!");
-
-    await loadVoting();
-
-  } catch (error) {
-    button.disabled = false;
-    button.textContent = originalText;
-
-    showToast(
-      error.message || "Не удалось подтвердить голосование."
-    );
-
-    console.error(error);
-  }
-}
-
-/* =========================
-   RESULTS
-========================= */
-
+// ---------- Результаты ----------
 async function loadResults() {
-  const container = $("resultsContainer");
-  if (!container) return;
-
-  container.innerHTML = "<p>Загружаем результаты...</p>";
-
   try {
-    const status = await getJSONP("status");
-    votingStatus = status;
-
-    if (!status.resultsPublished) {
-      container.innerHTML = "";
-
-      const message = document.createElement("p");
-      message.textContent =
-        "Результаты пока не опубликованы.";
-
-      container.appendChild(message);
-      return;
-    }
-
-    const results = await getJSONP("results");
-
-    renderResults(results);
-
-  } catch (error) {
-    container.innerHTML = "";
-
-    const message = document.createElement("p");
-    message.textContent =
-      "Не удалось загрузить результаты.";
-
-    container.appendChild(message);
-    console.error(error);
+    const res = await getJSONP("getPublishedResults");
+    renderResults(res.results || []);
+  } catch (e) {
+    $("resultsContainer").innerHTML = `<p class="error-text">Не удалось загрузить результаты: ${escapeHTML(e.message)}</p>`;
   }
 }
 
 function renderResults(results) {
   const container = $("resultsContainer");
   if (!container) return;
-
-  container.innerHTML = "";
-
-  results.forEach(result => {
-    const section = document.createElement("section");
-    section.className = "result-nomination";
-
-    const heading = document.createElement("h3");
-    heading.textContent = result.nomination;
-
-    section.appendChild(heading);
-
-    if (!result.candidates || !result.candidates.length) {
-      const empty = document.createElement("p");
-      empty.textContent = "Пока нет голосов.";
-      section.appendChild(empty);
-
-    } else {
-      result.candidates.forEach((candidate, index) => {
-        const row = document.createElement("div");
-        row.className = "result-row";
-
-        const name = document.createElement("span");
-        name.textContent =
-          `${index + 1}. ${candidate.name}`;
-
-        const votes = document.createElement("strong");
-        votes.textContent =
-          `${candidate.votes} голосов`;
-
-        row.append(name, votes);
-        section.appendChild(row);
-      });
-    }
-
-    container.appendChild(section);
-  });
+  if (!results.length) {
+    container.innerHTML = `<p class="loading-text">Результаты пока не опубликованы.</p>`;
+    return;
+  }
+  container.innerHTML = results.map(group => `
+    <div class="results-nomination">
+      <h3>${escapeHTML(group.nominationName)}</h3>
+      ${group.candidates.map(c => `
+        <div class="result-row">
+          <span><span class="place">${c.place}</span>${escapeHTML(c.name)}</span>
+          <span class="votes">${c.votes} голосов</span>
+        </div>
+      `).join("")}
+    </div>
+  `).join("");
 }
 
-/* =========================
-   INITIALIZATION
-========================= */
+// ---------- Регистрация ----------
+function setupEventListeners() {
+  // Меню
+  $("menuToggle")?.addEventListener("click", () => $("mainNav")?.classList.toggle("open"));
 
-document.addEventListener("DOMContentLoaded", () => {
-  renderNominations();
-  renderChoices();
+  // Регистрация
+  $("registrationForm")?.addEventListener("submit", handleRegistration);
+  $("eventSuggestionForm")?.addEventListener("submit", handleEventSuggestion);
 
-  getBrowserId();
-
-  $("heroRegister")?.addEventListener("click", () => {
-    openModal("registrationModal");
+  // Динамические поля
+  document.querySelectorAll('input[name="nomination"]').forEach(cb => {
+    cb.addEventListener("change", updateDynamicFields);
   });
 
-  $("bottomRegister")?.addEventListener("click", () => {
-    openModal("registrationModal");
-  });
+  // Добавление участника компании
+  $("addFriendBtn")?.addEventListener("click", addFriendField);
 
-  $("registrationForm")?.addEventListener(
-    "submit",
-    registerParticipant
-  );
+  // Голосование
+  $("submitVoteBtn")?.addEventListener("click", submitVotes);
+}
 
-  $("eventForm")?.addEventListener(
-    "submit",
-    suggestEvent
-  );
+function updateDynamicFields() {
+  const selected = Array.from(document.querySelectorAll('input[name="nomination"]:checked')).map(cb => cb.value);
+  const coupleFields = $("coupleFields");
+  const friendsFields = $("friendsFields");
+  if (coupleFields) coupleFields.hidden = !selected.includes("couple");
+  if (friendsFields) friendsFields.hidden = !selected.includes("friends");
+  if (selected.includes("friends") && !$("friendsMembersContainer").children.length) {
+    addFriendField(); // минимум один дополнительный участник
+  }
+}
 
-  document.querySelectorAll("[data-close]").forEach(button => {
-    button.addEventListener("click", event => {
-      event.preventDefault();
+function addFriendField() {
+  const container = $("friendsMembersContainer");
+  if (!container) return;
+  const count = container.children.length;
+  if (count >= 4) { showToast("Максимум 5 участников компании."); return; }
+  const div = document.createElement("div");
+  div.className = "friend-field";
+  div.innerHTML = `
+    <input type="text" class="friend-name" placeholder="ФИО участника ${count + 2}">
+    <input type="text" class="friend-grade" placeholder="Класс">
+  `;
+  container.appendChild(div);
+}
 
-      const modal = button.closest(".modal-backdrop");
+async function handleRegistration(e) {
+  e.preventDefault();
+  const btn = $("registrationSubmitBtn");
+  const msg = $("registrationFormMessage");
+  msg.textContent = "";
 
-      if (modal) {
-        closeModal(modal.id);
-      }
-    });
-  });
+  const firstName = $("firstName").value.trim();
+  const lastName = $("lastName").value.trim();
+  const grade = $("grade").value.trim();
+  const nominations = Array.from(document.querySelectorAll('input[name="nomination"]:checked')).map(cb => cb.value);
+  const consent = $("consentCheckbox").checked;
 
-  document.querySelectorAll(".modal-backdrop").forEach(modal => {
-    modal.addEventListener("click", event => {
-      if (event.target === modal) {
-        closeModal(modal.id);
-      }
-    });
-  });
+  if (!firstName || !lastName || !grade || !nominations.length || !consent) {
+    msg.textContent = "Заполните все обязательные поля и дайте согласие.";
+    msg.style.color = "var(--accent)";
+    return;
+  }
 
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape") {
-      document.querySelectorAll(".modal-backdrop.open")
-        .forEach(modal => closeModal(modal.id));
+  // Данные пары / компании
+  let coupleData = null;
+  if (nominations.includes("couple")) {
+    const partnerName = $("couplePartnerName").value.trim();
+    const partnerGrade = $("couplePartnerGrade").value.trim();
+    if (!partnerName || !partnerGrade) {
+      msg.textContent = "Укажите данные второго участника пары.";
+      msg.style.color = "var(--accent)";
+      return;
     }
-  });
+    coupleData = { partnerName, partnerGrade };
+  }
 
-  loadVoting();
-  loadResults();
-});
+  let friendsData = null;
+  if (nominations.includes("friends")) {
+    const members = [];
+    document.querySelectorAll("#friendsMembersContainer .friend-field").forEach(f => {
+      const name = f.querySelector(".friend-name").value.trim();
+      const gr = f.querySelector(".friend-grade").value.trim();
+      if (name && gr) members.push({ name, grade: gr });
+    });
+    if (members.length < 2) {
+      msg.textContent = "Для компании укажите минимум двух других участников (всего от 3 человек).";
+      msg.style.color = "var(--accent)";
+      return;
+    }
+    friendsData = { members };
+  }
+
+  // Фото (пока не загружается на сервер — см. инструкцию)
+  // При необходимости можно реализовать загрузку через Google Drive API отдельно.
+
+  btn.disabled = true;
+  btn.textContent = "Отправка...";
+
+  try {
+    const res = await getJSONP("submitRegistration", {
+      firstName, lastName, grade,
+      nominations: JSON.stringify(nominations),
+      coupleData: coupleData ? JSON.stringify(coupleData) : "",
+      friendsData: friendsData ? JSON.stringify(friendsData) : "",
+      consent: consent ? "true" : "false"
+    });
+    if (res.success) {
+      msg.textContent = "Заявка отправлена! Статус: На рассмотрении.";
+      msg.style.color = "var(--text)";
+      $("registrationForm").reset();
+      updateDynamicFields();
+      $("friendsMembersContainer").innerHTML = "";
+      showToast("Заявка успешно отправлена.");
+    } else {
+      msg.textContent = res.error || "Ошибка отправки.";
+      msg.style.color = "var(--accent)";
+    }
+  } catch (e) {
+    msg.textContent = e.message;
+    msg.style.color = "var(--accent)";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Отправить заявку ↗";
+  }
+}
+
+// ---------- Предложения мероприятий ----------
+async function handleEventSuggestion(e) {
+  e.preventDefault();
+  const btn = $("eventSubmitBtn");
+  const msg = $("eventFormMessage");
+  msg.textContent = "";
+
+  const title = $("eventTitle").value.trim();
+  const description = $("eventDescription").value.trim();
+  if (!title || !description) {
+    msg.textContent = "Заполните название и описание.";
+    msg.style.color = "var(--accent)";
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = "Отправка...";
+
+  try {
+    const res = await getJSONP("submitEventSuggestion", { title, description });
+    if (res.success) {
+      msg.textContent = "Предложение отправлено! Статус: На рассмотрении.";
+      msg.style.color = "var(--text)";
+      $("eventSuggestionForm").reset();
+      showToast("Предложение отправлено.");
+    } else {
+      msg.textContent = res.error || "Ошибка отправки.";
+      msg.style.color = "var(--accent)";
+    }
+  } catch (e) {
+    msg.textContent = e.message;
+    msg.style.color = "var(--accent)";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Отправить предложение ↗";
+  }
+}
+
+// ---------- Идентификатор браузера ----------
+function getBrowserId() {
+  const key = "slayking36_browser_id";
+  let id = localStorage.getItem(key);
+  if (!id) {
+    id = "br_" + Date.now() + "_" + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+    localStorage.setItem(key, id);
+  }
+  return id;
+}
