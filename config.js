@@ -5,9 +5,7 @@ const SLAY_CONFIG = {
   API_URL: "https://script.google.com/macros/s/AKfycbxqbTkcq1DKby40lce9GRgBc_PM75hfPRWhlx8q4e5N9Ahcmygajc7S1GGU0CHRvgrsPw/exec",
   // Технические идентификаторы номинаций для голосования
   NOMINATION_IDS: [
-    "king", "queen", "meme", "nerd",
-    "streamer_of_year", "cs_player_of_year", "dota_player_of_year",
-    "crush_of_year", "beauty_of_year",
+    "king", "queen", "meme", "nerd", 
     "couple", "friends"
   ],
   EVENT_NOMINATION_ID: "event",
