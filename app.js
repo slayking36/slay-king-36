@@ -250,7 +250,13 @@ function renderVotingGrid(candidates) {
           ${list.map(c => `
             <label class="vote-candidate">
               <input type="radio" name="vote_${n.id}" value="${c.participantId}">
-              <span>${escapeHTML(c.firstName)} ${escapeHTML(c.lastName)} (${escapeHTML(c.grade)})</span>
+              <span>${escapeHTML(c.firstName)} ${escapeHTML(c.lastName)} (${escapeHTML(c.grade)})${
+  c.coupleData && c.coupleData.partnerName ? `<br><small style="color:var(--muted)">Пара: ${escapeHTML(c.coupleData.partnerName)}${c.coupleData.partnerGrade ? " (" + escapeHTML(c.coupleData.partnerGrade) + ")" : ""}</small>` : ""
+}${
+  c.friendsData && c.friendsData.members && c.friendsData.members.length
+    ? `<br><small style="color:var(--muted)">Компания: ${c.friendsData.members.map(m => escapeHTML(m.name) + (m.grade ? " (" + escapeHTML(m.grade) + ")" : "")).join(", ")}</small>`
+    : ""
+}</span>
             </label>
           `).join("")}
         </div>
