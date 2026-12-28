@@ -183,3 +183,21 @@ a { color: inherit; text-decoration: none; }
   .form-row { grid-template-columns: 1fr; }
   .hero-title { letter-spacing: -2px; }
 }
+.participant-extra {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.extra-label {
+  font-size: 11px;
+  color: var(--accent);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
+}
+.extra-member {
+  font-size: 13px;
+  color: var(--text);
+  margin-bottom: 2px;
+}
