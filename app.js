@@ -177,18 +177,37 @@ function renderParticipants() {
     grid.innerHTML = `<p class="loading-text">Пока нет одобренных участников.</p>`;
     return;
   }
-  grid.innerHTML = list.map(p => `
-    <div class="participant-card">
-      ${p.photoUrl ? `<img class="participant-photo" src="${escapeHTML(p.photoUrl)}" alt="${escapeHTML(p.firstName)}">` : `<div class="participant-photo" style="display:flex;align-items:center;justify-content:center;color:var(--muted)">Нет фото</div>`}
-      <div class="participant-info">
-        <h4>${escapeHTML(p.firstName)} ${escapeHTML(p.lastName)}</h4>
-        <div class="grade">${escapeHTML(p.grade)} класс</div>
-        <div class="participant-nominations">
-          ${(p.nominations || []).map(id => `<span class="nomination-tag">${escapeHTML(NOMINATION_BY_ID[id]?.name || id)}</span>`).join("")}
+  grid.innerHTML = list.map(p => {
+    // Дополнительные участники пары / компании
+    let extraHtml = "";
+    if (p.coupleData && p.coupleData.partnerName) {
+      extraHtml += `
+        <div class="participant-extra">
+          <div class="extra-label">В паре с:</div>
+          <div class="extra-member">${escapeHTML(p.coupleData.partnerName)}${p.coupleData.partnerGrade ? " (" + escapeHTML(p.coupleData.partnerGrade) + ")" : ""}</div>
+        </div>`;
+    }
+    if (p.friendsData && Array.isArray(p.friendsData.members) && p.friendsData.members.length) {
+      extraHtml += `
+        <div class="participant-extra">
+          <div class="extra-label">Компания:</div>
+          ${p.friendsData.members.map(m => `<div class="extra-member">${escapeHTML(m.name)}${m.grade ? " (" + escapeHTML(m.grade) + ")" : ""}</div>`).join("")}
+        </div>`;
+    }
+    return `
+      <div class="participant-card">
+        ${p.photoUrl ? `<img class="participant-photo" src="${escapeHTML(p.photoUrl)}" alt="${escapeHTML(p.firstName)}">` : `<div class="participant-photo" style="display:flex;align-items:center;justify-content:center;color:var(--muted)">Нет фото</div>`}
+        <div class="participant-info">
+          <h4>${escapeHTML(p.firstName)} ${escapeHTML(p.lastName)}</h4>
+          <div class="grade">${escapeHTML(p.grade)} класс</div>
+          ${extraHtml}
+          <div class="participant-nominations">
+            ${(p.nominations || []).map(id => `<span class="nomination-tag">${escapeHTML(NOMINATION_BY_ID[id]?.name || id)}</span>`).join("")}
+          </div>
         </div>
       </div>
-    </div>
-  `).join("");
+    `;
+  }).join("");
 }
 
 // ---------- Голосование ----------
