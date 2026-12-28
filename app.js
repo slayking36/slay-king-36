@@ -50,12 +50,7 @@ const NOMINATIONS = [
   { id: "king", name: "KING", icon: "👑", description: "Король года" },
   { id: "queen", name: "QUEEN", icon: "👸", description: "Королева года" },
   { id: "meme", name: "MEME", icon: "😂", description: "Мем года" },
-  { id: "nerd", name: "NERD", icon: "🤓", description: "Главный зубрила" },
-  { id: "streamer_of_year", name: "Стример года", icon: "🎮", description: "Лучший стример" },
-  { id: "cs_player_of_year", name: "КСер года", icon: "🔫", description: "Лучший игрок в CS" },
-  { id: "dota_player_of_year", name: "Дотер года", icon: "⚔️", description: "Лучший игрок в Dota 2" },
-  { id: "crush_of_year", name: "Краш года", icon: "💘", description: "Краш года" },
-  { id: "beauty_of_year", name: "Красотка года", icon: "💅", description: "Красотка года" },
+  { id: "nerd", name: "NERD", icon: "🤓", description: "Умняха года"},
   { id: "couple", name: "COUPLE", icon: "💑", description: "Пара года" },
   { id: "friends", name: "FRIENDS", icon: "🤝", description: "Компания года" }
 ];
